@@ -26,9 +26,15 @@ jobs:
         run: |
           npm run build
 
-      - name: Sync Capacitor iOS
+      - name: Add & Sync Capacitor iOS
         run: |
+          npx --yes @capacitor/cli add ios || true
           npx --yes @capacitor/cli sync ios
+
+      - name: Resolve Swift Package Dependencies
+        run: |
+          cd ios/App
+          xcodebuild -project App.xcodeproj -scheme App -resolvePackageDependencies
 
       - name: Build Xcode iOS App
         run: |
