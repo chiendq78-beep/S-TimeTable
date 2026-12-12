@@ -28,7 +28,7 @@ jobs:
 
       - name: Sync Capacitor iOS
         run: |
-          npx cap sync ios
+          npx --yes @capacitor/cli sync ios
 
       - name: Build Xcode iOS App
         run: |
