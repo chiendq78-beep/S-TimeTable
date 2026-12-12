@@ -26,6 +26,12 @@ jobs:
         run: |
           npm run build
 
+      - name: Ensure Capacitor Config
+        run: |
+          if [ ! -f capacitor.config.json ]; then
+            echo '{"appId": "com.studenttimetable.academics", "appName": "student-timetable-academics", "webDir": "dist"}' > capacitor.config.json
+          fi
+
       - name: Add & Sync Capacitor iOS
         run: |
           npx --yes @capacitor/cli add ios || true
