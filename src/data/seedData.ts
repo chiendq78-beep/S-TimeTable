@@ -43,7 +43,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Sân trường',
     teacher: 'Ban Giám Hiệu & GVCN',
     color: '#EF4444',
-    note: 'Mặc đồng phục áo trắng, đeo khăn quàng / cravat',
   },
   {
     id: 'tkb-2',
@@ -56,7 +55,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng 302',
     teacher: 'Thầy Lê Quang Huy',
     color: '#2563EB',
-    note: 'Đại số & Giải tích: Chuyên đề Lũy thừa',
   },
   {
     id: 'tkb-3',
@@ -69,7 +67,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng 302',
     teacher: 'Thầy Lê Quang Huy',
     color: '#2563EB',
-    note: 'Hình học không gian: Vị trí tương đối đường thẳng',
   },
   {
     id: 'tkb-4',
@@ -82,7 +79,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng 302',
     teacher: 'Cô Trần Thị Mai Lan',
     color: '#EC4899',
-    note: 'Văn học hiện đại: Đọc trước văn bản Vợ Nhặt',
   },
   {
     id: 'tkb-5',
@@ -95,7 +91,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng Lab 2',
     teacher: 'Cô Emily Davis',
     color: '#10B981',
-    note: 'Global Success: Luyện kỹ năng Listening Unit 4',
   },
 
   // Thứ 3 (Day 3 - KHTN & KHXH)
@@ -110,7 +105,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng 302',
     teacher: 'Thầy Đỗ Minh Tuấn',
     color: '#8B5CF6',
-    note: 'Thực hành con lắc lò xo & dao động điều hòa',
   },
   {
     id: 'tkb-7',
@@ -123,7 +117,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng Thí nghiệm Hóa',
     teacher: 'Thầy Bùi Hoàng Giang',
     color: '#06B6D4',
-    note: 'Thí nghiệm Hóa học: Mang áo blouse bảo hộ',
   },
   {
     id: 'tkb-8',
@@ -136,7 +129,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng 302',
     teacher: 'Cô Bùi Kim Ngân',
     color: '#16A34A',
-    note: 'Cơ chế di truyền ở cấp độ phân tử',
   },
   {
     id: 'tkb-9',
@@ -149,7 +141,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng 302',
     teacher: 'Cô Hoàng Thu Hà',
     color: '#D97706',
-    note: 'Lịch sử thế giới cận hiện đại',
   },
   {
     id: 'tkb-10',
@@ -162,7 +153,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng Máy 2',
     teacher: 'Thầy Trần Minh Trí',
     color: '#4F46E5',
-    note: 'Thực hành lập trình Python: Cấu trúc mảng',
   },
 
   // Thứ 4 (Day 4 - STEM & Xã hội)
@@ -177,7 +167,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng 302',
     teacher: 'Thầy Lê Quang Huy',
     color: '#2563EB',
-    note: 'Phương trình & Hệ phương trình nâng cao',
   },
   {
     id: 'tkb-12',
@@ -190,7 +179,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng 302',
     teacher: 'Thầy Vũ Văn Nam',
     color: '#0891B2',
-    note: 'Sử dụng Atlat Địa lý Việt Nam - Địa hình & Khí hậu',
   },
   {
     id: 'tkb-13',
@@ -203,7 +191,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng 302',
     teacher: 'Cô Đỗ Thị Thanh',
     color: '#0D9488',
-    note: 'Pháp luật với sự phát triển của công dân',
   },
   {
     id: 'tkb-14',
@@ -216,7 +203,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng Sáng chế STEM',
     teacher: 'Thầy Đặng Hoàng Long',
     color: '#CA8A04',
-    note: 'Thiết kế mô hình kỹ thuật & ứng dụng vi điều khiển',
   },
   {
     id: 'tkb-15',
@@ -229,7 +215,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng Lab 2',
     teacher: 'Cô Emily Davis',
     color: '#10B981',
-    note: 'Grammar & Writing: Viết bài luận ngắn Unit 4',
   },
 
   // Thứ 5 (Day 5 - Rèn luyện & KHTN)
@@ -244,7 +229,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng 302',
     teacher: 'Cô Trần Thị Mai Lan',
     color: '#EC4899',
-    note: 'Rèn luyện kỹ năng viết Nghị luận xã hội',
   },
   {
     id: 'tkb-17',
@@ -257,7 +241,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng 302',
     teacher: 'Thầy Đỗ Minh Tuấn',
     color: '#8B5CF6',
-    note: 'Điện tích, điện trường và định luật Coulomb',
   },
   {
     id: 'tkb-18',
@@ -270,7 +253,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng Thí nghiệm Hóa',
     teacher: 'Thầy Bùi Hoàng Giang',
     color: '#06B6D4',
-    note: 'Phương pháp giải bài toán dung dịch & cân bằng',
   },
   {
     id: 'tkb-19',
@@ -283,7 +265,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Nhà thi đấu',
     teacher: 'Thầy Phạm Văn Sơn',
     color: '#E11D48',
-    note: 'Bóng rổ & rèn luyện thể lực, mang trang phục thể thao',
   },
   {
     id: 'tkb-20',
@@ -296,7 +277,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Sân vận động',
     teacher: 'Thầy Đặng Văn Hải',
     color: '#65A30D',
-    note: 'Điều lệnh đội ngũ & kỹ thuật băng bó cứu thương',
   },
 
   // Thứ 6 (Day 6 - Tổng kết & Trải nghiệm)
@@ -311,7 +291,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng 302',
     teacher: 'Thầy Lê Quang Huy',
     color: '#2563EB',
-    note: 'Luyện đề tổng hợp & sửa bài tập tuần',
   },
   {
     id: 'tkb-22',
@@ -324,7 +303,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng Lab 2',
     teacher: 'Cô Emily Davis',
     color: '#10B981',
-    note: 'Speaking & Vocabulary phát triển kỹ năng giao tiếp',
   },
   {
     id: 'tkb-23',
@@ -337,7 +315,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng 302',
     teacher: 'Cô Bùi Kim Ngân',
     color: '#16A34A',
-    note: 'Thực hành quan sát tế bào và bài tập di truyền',
   },
   {
     id: 'tkb-24',
@@ -350,7 +327,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Hội trường',
     teacher: 'Cô Trần Thị Mai Lan',
     color: '#8B5CF6',
-    note: 'Chuyên đề: Tìm hiểu xu hướng nghề nghiệp tương lai',
   },
   {
     id: 'tkb-25',
@@ -363,7 +339,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng 302',
     teacher: 'Cô Trần Thị Mai Lan',
     color: '#F59E0B',
-    note: 'Sơ kết tuần, bình xét thi đua và kế hoạch tuần mới',
   },
 
   // Thứ 7 (Day 7 - Bồi dưỡng & Dự án ngoại khóa)
@@ -378,7 +353,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng Máy 2',
     teacher: 'Thầy Trần Minh Trí',
     color: '#4F46E5',
-    note: 'Bồi dưỡng chuyên đề Tin học & thuật toán',
   },
   {
     id: 'tkb-27',
@@ -391,7 +365,6 @@ export const initialClassSchedule: ClassScheduleItem[] = [
     room: 'Phòng Sáng chế STEM',
     teacher: 'Thầy Đặng Hoàng Long',
     color: '#CA8A04',
-    note: 'Thực hành dự án STEM sáng tạo',
   },
 ];
 
@@ -430,7 +403,6 @@ export const initialClassTimetables: ClassTimetable[] = [
         room: 'Sân trường',
         teacher: 'Ban Giám Hiệu',
         color: '#3B82F6',
-        note: 'Tập trung sân A, đồng phục áo trắng',
       },
       {
         id: 'tkb-10a1-2',
@@ -443,7 +415,6 @@ export const initialClassTimetables: ClassTimetable[] = [
         room: 'Phòng 201',
         teacher: 'Cô Phạm Thị Mai',
         color: '#EC4899',
-        note: 'Văn học dân gian Việt Nam',
       },
       {
         id: 'tkb-10a1-3',
@@ -456,7 +427,6 @@ export const initialClassTimetables: ClassTimetable[] = [
         room: 'Phòng 201',
         teacher: 'Thầy Nguyễn Văn Nam',
         color: '#2563EB',
-        note: 'Mệnh đề & Tập hợp',
       },
       {
         id: 'tkb-10a1-4',
@@ -469,7 +439,6 @@ export const initialClassTimetables: ClassTimetable[] = [
         room: 'Phòng 201',
         teacher: 'Cô Hoàng Thu Hà',
         color: '#8B5CF6',
-        note: 'Unit 1: Family Life',
       },
       {
         id: 'tkb-10a1-5',
@@ -482,7 +451,6 @@ export const initialClassTimetables: ClassTimetable[] = [
         room: 'Phòng 201',
         teacher: 'Thầy Trần Đình Trọng',
         color: '#F59E0B',
-        note: 'Mô tả chuyển động cơ học',
       },
       {
         id: 'tkb-10a1-6',
@@ -495,7 +463,6 @@ export const initialClassTimetables: ClassTimetable[] = [
         room: 'Phòng Lab Hóa',
         teacher: 'Cô Đặng Thúy Nga',
         color: '#10B981',
-        note: 'Cấu tạo nguyên tử & Bảng tuần hoàn',
       },
       {
         id: 'tkb-10a1-7',
@@ -508,7 +475,6 @@ export const initialClassTimetables: ClassTimetable[] = [
         room: 'Phòng 201',
         teacher: 'Thầy Vũ Duy Hưng',
         color: '#D97706',
-        note: 'Hiện thực lịch sử và nhận thức lịch sử',
       },
       {
         id: 'tkb-10a1-8',
@@ -521,7 +487,6 @@ export const initialClassTimetables: ClassTimetable[] = [
         room: 'Phòng Máy 1',
         teacher: 'Thầy Lê Văn Kiên',
         color: '#06B6D4',
-        note: 'Làm quen lập trình Python cơ bản',
       },
       {
         id: 'tkb-10a1-9',
@@ -534,7 +499,6 @@ export const initialClassTimetables: ClassTimetable[] = [
         room: 'Phòng 201',
         teacher: 'Cô Đỗ Thu Thảo',
         color: '#16A34A',
-        note: 'Giới thiệu thế giới sinh vật',
       },
       {
         id: 'tkb-10a1-10',
@@ -547,7 +511,6 @@ export const initialClassTimetables: ClassTimetable[] = [
         room: 'Phòng 201',
         teacher: 'Thầy Nguyễn Văn Nam',
         color: '#8B5CF6',
-        note: 'Đánh giá nề nếp tuần',
       },
     ],
   },

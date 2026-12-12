@@ -16,6 +16,11 @@ import {
 import { StorageService } from './services/storage';
 import { NotificationService } from './services/notification';
 import { syncAllDueNotifications } from './services/notificationSync';
+import {
+  evaluateAndScheduleReminders,
+  getNextReminderDelayMs,
+  FiredReminderAlert,
+} from './services/reminderScheduler';
 import { translations } from './i18n/translations';
 
 // Components
@@ -33,7 +38,7 @@ import { NotificationCenterView } from './components/NotificationCenterView';
 import { NotificationManagementView } from './components/NotificationManagementView';
 import { SubjectsManagementView } from './components/SubjectsManagementView';
 import { ClassManagementView } from './components/ClassManagementView';
-import { WifiOff, CheckCircle2, AlertCircle } from 'lucide-react';
+import { WifiOff, CheckCircle2, AlertCircle, BellRing, Bell, X, ArrowRight } from 'lucide-react';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { useMobileSwipe } from './hooks/useMobileSwipe';
@@ -68,6 +73,9 @@ export default function App() {
   const [subjects, setSubjects] = useState<SubjectItem[]>(() => StorageService.getSubjects());
 
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const [activeReminderBanner, setActiveReminderBanner] = useState<FiredReminderAlert | null>(null);
+  const [showPermissionPrompt, setShowPermissionPrompt] = useState<boolean>(false);
+  const reminderBannerTimerRef = useRef<number | null>(null);
 
   // Vertical Sidebar Navigation State
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
@@ -247,7 +255,13 @@ export default function App() {
     StorageService.saveLanguage(lang);
   }, [lang]);
 
-  // Network offline/online listener
+  // Keep latest state refs for background scheduler & tap listeners
+  const personalNotificationsRef = useRef(personalNotifications);
+  personalNotificationsRef.current = personalNotifications;
+  const handleNavigateTabRef = useRef(handleNavigateTab);
+  handleNavigateTabRef.current = handleNavigateTab;
+
+  // Network offline/online listener & initial permission check
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
@@ -255,13 +269,41 @@ export default function App() {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
-    // Request notification permission once softly
-    NotificationService.requestPermission();
+    const initNotificationPermissions = async () => {
+      await NotificationService.requestPermission();
+      const status = await NotificationService.getPermissionStatus();
+      const pushWanted = notificationPreferences.channels?.push !== false;
+      const dismissed =
+        typeof sessionStorage !== 'undefined' &&
+        sessionStorage.getItem('dismissed_notif_prompt') === '1';
+
+      if (
+        !Capacitor.isNativePlatform() &&
+        typeof window !== 'undefined' &&
+        'Notification' in window &&
+        pushWanted &&
+        status === 'prompt' &&
+        !dismissed
+      ) {
+        setShowPermissionPrompt(true);
+      }
+    };
+    initNotificationPermissions();
 
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
+  }, []);
+
+  // Register device notification tap handler (Android/iOS Capacitor + Web ServiceWorker)
+  useEffect(() => {
+    const unsubscribe = NotificationService.registerNotificationTapHandler((payload) => {
+      const destTab: ActiveTab = payload.tab || 'notifications';
+      handleNavigateTabRef.current(destTab, payload.targetId, payload.subject);
+      setActiveReminderBanner(null);
+    });
+    return unsubscribe;
   }, []);
 
   // Synchronize due notifications on startup for homework, exams, and extra classes
@@ -270,6 +312,186 @@ export default function App() {
     setPersonalNotifications(synced);
     StorageService.savePersonalNotifications(synced);
   }, []);
+
+  // Real-time reminder scheduler: pops due Extra Classes, Exams, Homework & Timetable onto device notification bar
+  useEffect(() => {
+    let isCancelled = false;
+    let exactTimeoutId: number | null = null;
+    let isEvaluating = false;
+
+    const mergeFiredAlertsIntoNotifications = (alerts: FiredReminderAlert[]) => {
+      if (alerts.length === 0) return;
+
+      const currentList = [...personalNotificationsRef.current];
+      alerts.forEach((alert) => {
+        const expectedId =
+          alert.category === 'homework'
+            ? `notif-hw-${alert.targetId}`
+            : alert.category === 'exam'
+              ? `notif-exam-${alert.targetId}`
+              : alert.category === 'extra_class'
+                ? `notif-extra-${alert.targetId}`
+                : `notif-timetable-${alert.targetId || alert.key}`;
+
+        const mappedType: PersonalNotification['type'] =
+          alert.category === 'timetable' ? 'reminder' : alert.category;
+
+        const existingIndex = currentList.findIndex(
+          (n) =>
+            n.id === expectedId ||
+            (alert.targetId && n.targetId === alert.targetId && n.type === mappedType)
+        );
+
+        const timeLabel = lang === 'vi' ? 'Vừa nhắc' : 'Just now';
+
+        if (existingIndex >= 0) {
+          const updatedItem: PersonalNotification = {
+            ...currentList[existingIndex],
+            title: alert.title,
+            message: alert.body,
+            createdAt: timeLabel,
+            isRead: false,
+          };
+          currentList.splice(existingIndex, 1);
+          currentList.unshift(updatedItem);
+        } else {
+          currentList.unshift({
+            id: expectedId,
+            type: mappedType,
+            title: alert.title,
+            message: alert.body,
+            createdAt: timeLabel,
+            isRead: false,
+            targetId: alert.targetId,
+            meta: {
+              subject: alert.subject,
+              targetId: alert.targetId,
+              dueStatus: 'today',
+            },
+          });
+        }
+      });
+
+      setPersonalNotifications(currentList);
+      StorageService.savePersonalNotifications(currentList);
+    };
+
+    const scheduleNextExactCheck = () => {
+      if (exactTimeoutId !== null) {
+        window.clearTimeout(exactTimeoutId);
+        exactTimeoutId = null;
+      }
+      const nextDelay = getNextReminderDelayMs({
+        extraClasses,
+        exams,
+        homework,
+        classSchedule,
+        preferences: notificationPreferences,
+      });
+      if (nextDelay !== null && !isCancelled) {
+        // Clamp single setTimeout to 1 hour max (browser timer safety); 30s polling & wake-up handle longer spans
+        const safeDelay = Math.min(nextDelay, 60 * 60 * 1000);
+        exactTimeoutId = window.setTimeout(() => {
+          runEvaluation();
+        }, safeDelay);
+      }
+    };
+
+    const runEvaluation = async () => {
+      if (isCancelled || isEvaluating) return;
+      isEvaluating = true;
+      try {
+        const newlyFired = await evaluateAndScheduleReminders({
+          extraClasses,
+          exams,
+          homework,
+          classSchedule,
+          preferences: notificationPreferences,
+        });
+
+        if (!isCancelled && newlyFired.length > 0) {
+          mergeFiredAlertsIntoNotifications(newlyFired);
+
+          if (notificationPreferences.channels?.inApp !== false) {
+            setActiveReminderBanner(newlyFired[0]);
+            if (reminderBannerTimerRef.current !== null) {
+              window.clearTimeout(reminderBannerTimerRef.current);
+            }
+            reminderBannerTimerRef.current = window.setTimeout(() => {
+              setActiveReminderBanner(null);
+            }, 10000);
+          }
+        }
+      } finally {
+        isEvaluating = false;
+        if (!isCancelled) {
+          scheduleNextExactCheck();
+        }
+      }
+    };
+
+    runEvaluation();
+
+    const intervalId = window.setInterval(() => {
+      runEvaluation();
+    }, 30000);
+
+    const handleWakeUp = () => {
+      if (document.visibilityState === 'visible') {
+        runEvaluation();
+      }
+    };
+    document.addEventListener('visibilitychange', handleWakeUp);
+    window.addEventListener('focus', handleWakeUp);
+
+    return () => {
+      isCancelled = true;
+      if (exactTimeoutId !== null) {
+        window.clearTimeout(exactTimeoutId);
+      }
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleWakeUp);
+      window.removeEventListener('focus', handleWakeUp);
+    };
+  }, [extraClasses, exams, homework, classSchedule, notificationPreferences, lang]);
+
+  const handleEnableDeviceNotifications = async () => {
+    const granted = await NotificationService.requestPermission();
+    setShowPermissionPrompt(false);
+    if (granted) {
+      showToast(
+        lang === 'vi'
+          ? 'Đã bật thông báo nhắc lịch trên thiết bị!'
+          : 'Device schedule reminders enabled!'
+      );
+      const newlyFired = await evaluateAndScheduleReminders({
+        extraClasses,
+        exams,
+        homework,
+        classSchedule,
+        preferences: notificationPreferences,
+      });
+      if (newlyFired.length > 0 && notificationPreferences.channels?.inApp !== false) {
+        setActiveReminderBanner(newlyFired[0]);
+      }
+    } else {
+      showToast(
+        lang === 'vi'
+          ? 'Trình duyệt chưa cấp quyền thông báo. Vui lòng bật trong Cài đặt.'
+          : 'Notification permission was not granted.',
+        'error'
+      );
+    }
+  };
+
+  const handleDismissPermissionPrompt = () => {
+    setShowPermissionPrompt(false);
+    try {
+      sessionStorage.setItem('dismissed_notif_prompt', '1');
+    } catch {
+      // ignore
+    }
+  };
 
   // Save Handlers with offline StorageService
   const handleSaveProfile = (newProfile: StudentProfile) => {
@@ -365,6 +587,90 @@ export default function App() {
               <AlertCircle className="w-4 h-4 shrink-0" />
             )}
             <span>{toastMessage.text}</span>
+          </div>
+        </div>
+      )}
+
+      {/* 1-Tap Mobile/Tablet Device Notification Permission Banner */}
+      {showPermissionPrompt && (
+        <div className="bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800/80 px-3 sm:px-6 py-2.5 z-30">
+          <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                <Bell className="w-4 h-4" />
+              </div>
+              <p className="text-xs font-semibold text-amber-950 dark:text-amber-100 leading-snug">
+                {lang === 'vi'
+                  ? 'Cho phép bật thông báo thiết bị để tự động nhắc Lịch học thêm, Lịch thi và Bài tập khi đến giờ.'
+                  : 'Enable device notifications to automatically pop up reminders for classes, exams, and homework.'}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleEnableDeviceNotifications}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#5b3823] hover:bg-[#472b1b] text-white shadow-xs transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {lang === 'vi' ? 'Bật ngay' : 'Enable'}
+              </button>
+              <button
+                type="button"
+                onClick={handleDismissPermissionPrompt}
+                aria-label={lang === 'vi' ? 'Đóng' : 'Dismiss'}
+                className="p-1.5 rounded-lg text-amber-800/70 dark:text-amber-300/70 hover:bg-amber-200/50 dark:hover:bg-amber-900/50 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Active In-App Reminder Popup Banner */}
+      {activeReminderBanner && (
+        <div className="fixed top-16 sm:top-20 left-3 right-3 sm:left-auto sm:right-4 sm:w-96 z-40 animate-in fade-in slide-in-from-top-3">
+          <div
+            onClick={() => {
+              handleNavigateTab(
+                activeReminderBanner.tab,
+                activeReminderBanner.targetId,
+                activeReminderBanner.subject
+              );
+              setActiveReminderBanner(null);
+            }}
+            className="bg-white dark:bg-gray-900 border-2 border-[#5b3823] dark:border-[#d7b89f] rounded-2xl p-3.5 shadow-2xl flex items-start gap-3 cursor-pointer hover:bg-[#fbf9f6] dark:hover:bg-gray-800 transition-colors"
+          >
+            <div className="w-10 h-10 rounded-xl bg-[#5b3823] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <BellRing className="w-5 h-5 animate-bounce" />
+            </div>
+            <div className="grow min-w-0 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#5b3823] dark:text-[#d7b89f]">
+                  {lang === 'vi' ? 'Đến giờ nhắc lịch' : 'Scheduled Reminder'}
+                </span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveReminderBanner(null);
+                  }}
+                  aria-label={lang === 'vi' ? 'Đóng' : 'Close'}
+                  className="p-1 -m-1 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <h4 className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white leading-snug">
+                {activeReminderBanner.title}
+              </h4>
+              <p className="text-xs text-gray-700 dark:text-gray-300 leading-relaxed line-clamp-3">
+                {activeReminderBanner.body}
+              </p>
+              <div className="pt-0.5 flex items-center gap-1 text-[11px] font-bold text-[#5b3823] dark:text-[#d7b89f]">
+                <span>{lang === 'vi' ? 'Chạm để xem chi tiết' : 'Tap to view details'}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </div>
+            </div>
           </div>
         </div>
       )}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Bell,
   Smartphone,
@@ -33,6 +33,11 @@ export const NotificationManagementView: React.FC<NotificationManagementViewProp
   unreadCount = 0,
 }) => {
   const [isTesting, setIsTesting] = useState(false);
+  const [permissionStatus, setPermissionStatus] = useState<'granted' | 'denied' | 'prompt'>('prompt');
+
+  useEffect(() => {
+    NotificationService.getPermissionStatus().then(setPermissionStatus);
+  }, []);
 
   // Preference values with reliable defaults
   const currentPrefs: NotificationPreferences = preferences || {
@@ -70,6 +75,8 @@ export const NotificationManagementView: React.FC<NotificationManagementViewProp
     const nextVal = !isPushEnabled;
     if (nextVal) {
       const granted = await NotificationService.requestPermission();
+      const status = await NotificationService.getPermissionStatus();
+      setPermissionStatus(status);
       if (!granted && onShowToast) {
         onShowToast(
           lang === 'vi'
@@ -109,23 +116,38 @@ export const NotificationManagementView: React.FC<NotificationManagementViewProp
     }
     setIsTesting(true);
     const success = await NotificationService.testPhoneNotification();
+    const status = await NotificationService.getPermissionStatus();
+    setPermissionStatus(status);
     setIsTesting(false);
     if (success) {
       if (onShowToast) {
         onShowToast(
           lang === 'vi'
-            ? 'Đã gửi thông báo thử nghiệm thành công lên điện thoại!'
-            : 'Test alert sent successfully to phone!'
+            ? 'Đã gửi thông báo thử nghiệm thành công lên thiết bị!'
+            : 'Test alert sent successfully to device!'
         );
       }
     } else {
       if (onShowToast) {
         onShowToast(
           lang === 'vi'
-            ? 'Vui lòng cấp quyền thông báo trên thiết bị'
+            ? 'Vui lòng cấp quyền thông báo trong trình duyệt / cài đặt thiết bị'
             : 'Please grant notification permissions'
         );
       }
+    }
+  };
+
+  const handleRequestDevicePermission = async () => {
+    const granted = await NotificationService.requestPermission();
+    const status = await NotificationService.getPermissionStatus();
+    setPermissionStatus(status);
+    if (onShowToast) {
+      onShowToast(
+        granted
+          ? (lang === 'vi' ? 'Đã cấp quyền thông báo cho thiết bị!' : 'Device notification permission granted!')
+          : (lang === 'vi' ? 'Trình duyệt/Thiết bị đang chặn quyền thông báo. Hãy bật trong Cài đặt.' : 'Notification permission blocked in settings.')
+      );
     }
   };
 
@@ -284,6 +306,17 @@ export const NotificationManagementView: React.FC<NotificationManagementViewProp
                   <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-500 bg-gray-200 dark:bg-gray-700 px-2 py-0.5 rounded-full">
                     {lang === 'vi' ? 'Đang tắt' : 'Disabled'}
                   </span>
+                )}
+                {isPushEnabled && permissionStatus !== 'granted' && (
+                  <button
+                    type="button"
+                    onClick={handleRequestDevicePermission}
+                    className="text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-300 dark:border-amber-800 transition-colors cursor-pointer"
+                  >
+                    {permissionStatus === 'denied'
+                      ? (lang === 'vi' ? 'Đang bị chặn quyền' : 'Permission blocked')
+                      : (lang === 'vi' ? 'Cấp quyền thiết bị' : 'Grant permission')}
+                  </button>
                 )}
               </div>
             </div>

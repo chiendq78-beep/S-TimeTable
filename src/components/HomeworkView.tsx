@@ -483,7 +483,7 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                       {t.homework.deadline} *
@@ -508,6 +508,29 @@ export const HomeworkView: React.FC<HomeworkViewProps> = ({
                       <option value="pending">{t.homework.statusPending}</option>
                       <option value="in_progress">{t.homework.statusInProgress}</option>
                       <option value="completed">{t.homework.statusCompleted}</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      {lang === 'vi' ? 'Nhắc trước hạn' : 'Remind before'}
+                    </label>
+                    <select
+                      value={editingItem.reminderMinutesBefore ?? 60}
+                      onChange={(e) =>
+                        setEditingItem({
+                          ...editingItem,
+                          reminderMinutesBefore: Number(e.target.value),
+                        })
+                      }
+                      className="w-full px-3 py-2 text-xs sm:text-[13px] rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+                    >
+                      <option value={15}>{lang === 'vi' ? '15 phút' : '15 mins'}</option>
+                      <option value={30}>{lang === 'vi' ? '30 phút' : '30 mins'}</option>
+                      <option value={60}>{lang === 'vi' ? '1 giờ' : '1 hour'}</option>
+                      <option value={120}>{lang === 'vi' ? '2 giờ' : '2 hours'}</option>
+                      <option value={360}>{lang === 'vi' ? '6 giờ' : '6 hours'}</option>
+                      <option value={720}>{lang === 'vi' ? '12 giờ' : '12 hours'}</option>
+                      <option value={1440}>{lang === 'vi' ? '1 ngày' : '1 day'}</option>
                     </select>
                   </div>
                 </div>

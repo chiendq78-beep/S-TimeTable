@@ -46,7 +46,48 @@ const STORAGE_KEYS = {
   THEME: 'student_app_theme_v1',
   DEVICE_MODE: 'student_app_device_mode_v1',
   SYNC_QUEUE: 'student_app_sync_queue_v1',
+  TIMETABLE_SEED_NOTES_CLEARED: 'student_app_tkb_seed_notes_cleared_v1',
 };
+
+const SEED_TIMETABLE_NOTES = new Set([
+  'Mặc đồng phục áo trắng, đeo khăn quàng / cravat',
+  'Đại số & Giải tích: Chuyên đề Lũy thừa',
+  'Hình học không gian: Vị trí tương đối đường thẳng',
+  'Văn học hiện đại: Đọc trước văn bản Vợ Nhặt',
+  'Global Success: Luyện kỹ năng Listening Unit 4',
+  'Thực hành con lắc lò xo & dao động điều hòa',
+  'Thí nghiệm Hóa học: Mang áo blouse bảo hộ',
+  'Cơ chế di truyền ở cấp độ phân tử',
+  'Lịch sử thế giới cận hiện đại',
+  'Thực hành lập trình Python: Cấu trúc mảng',
+  'Phương trình & Hệ phương trình nâng cao',
+  'Sử dụng Atlat Địa lý Việt Nam - Địa hình & Khí hậu',
+  'Pháp luật với sự phát triển của công dân',
+  'Thiết kế mô hình kỹ thuật & ứng dụng vi điều khiển',
+  'Grammar & Writing: Viết bài luận ngắn Unit 4',
+  'Rèn luyện kỹ năng viết Nghị luận xã hội',
+  'Điện tích, điện trường và định luật Coulomb',
+  'Phương pháp giải bài toán dung dịch & cân bằng',
+  'Bóng rổ & rèn luyện thể lực, mang trang phục thể thao',
+  'Điều lệnh đội ngũ & kỹ thuật băng bó cứu thương',
+  'Luyện đề tổng hợp & sửa bài tập tuần',
+  'Speaking & Vocabulary phát triển kỹ năng giao tiếp',
+  'Thực hành quan sát tế bào và bài tập di truyền',
+  'Chuyên đề: Tìm hiểu xu hướng nghề nghiệp tương lai',
+  'Sơ kết tuần, bình xét thi đua và kế hoạch tuần mới',
+  'Bồi dưỡng chuyên đề Tin học & thuật toán',
+  'Thực hành dự án STEM sáng tạo',
+  'Tập trung sân A, đồng phục áo trắng',
+  'Văn học dân gian Việt Nam',
+  'Mệnh đề & Tập hợp',
+  'Unit 1: Family Life',
+  'Mô tả chuyển động cơ học',
+  'Cấu tạo nguyên tử & Bảng tuần hoàn',
+  'Hiện thực lịch sử và nhận thức lịch sử',
+  'Làm quen lập trình Python cơ bản',
+  'Giới thiệu thế giới sinh vật',
+  'Đánh giá nề nếp tuần',
+]);
 
 export const StorageService = {
   // Student Profile
@@ -133,18 +174,30 @@ export const StorageService = {
           }
         });
 
+        const shouldClearSeedNotes =
+          localStorage.getItem(STORAGE_KEYS.TIMETABLE_SEED_NOTES_CLEARED) !== 'true';
+
         // Ensure any period with old subject name 'Công nghệ' is updated to 'Công nghệ / STEM'
+        // and strip legacy default seed notes once
         const normalizedSchedule = existingSchedule.map((p) => {
+          let nextItem = p;
           if (p.subject === 'Công nghệ') {
             classUpdated = true;
-            return {
-              ...p,
+            nextItem = {
+              ...nextItem,
               subject: 'Công nghệ / STEM',
-              room: p.room || 'Phòng Sáng chế STEM',
-              teacher: p.teacher || 'Thầy Đặng Hoàng Long',
+              room: nextItem.room || 'Phòng Sáng chế STEM',
+              teacher: nextItem.teacher || 'Thầy Đặng Hoàng Long',
             };
           }
-          return p;
+          if (shouldClearSeedNotes && nextItem.note && SEED_TIMETABLE_NOTES.has(nextItem.note.trim())) {
+            classUpdated = true;
+            nextItem = {
+              ...nextItem,
+              note: '',
+            };
+          }
+          return nextItem;
         });
 
         if (classUpdated) {
@@ -156,6 +209,10 @@ export const StorageService = {
         }
         return t;
       });
+
+      if (localStorage.getItem(STORAGE_KEYS.TIMETABLE_SEED_NOTES_CLEARED) !== 'true') {
+        localStorage.setItem(STORAGE_KEYS.TIMETABLE_SEED_NOTES_CLEARED, 'true');
+      }
 
       if (updated) {
         localStorage.setItem(STORAGE_KEYS.CLASS_TIMETABLES, JSON.stringify(enriched));

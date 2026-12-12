@@ -1,5 +1,43 @@
 import { Capacitor } from '@capacitor/core';
-import { LocalNotifications } from '@capacitor/local-notifications';
+import { LocalNotifications, LocalNotificationSchema } from '@capacitor/local-notifications';
+import { ActiveTab } from '../types';
+
+export interface SystemNotificationOptions {
+  url?: string;
+  tag?: string;
+  id?: number;
+  playSound?: boolean;
+  tab?: ActiveTab;
+  targetId?: string;
+  subject?: string;
+}
+
+export interface ScheduledReminderPayload {
+  numericId: number;
+  title: string;
+  body: string;
+  triggerAt: Date;
+  tab: ActiveTab;
+  targetId?: string;
+  subject?: string;
+}
+
+const getActiveServiceWorkerRegistration = async (): Promise<ServiceWorkerRegistration | null> => {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
+  try {
+    const existing = await navigator.serviceWorker.getRegistration();
+    if (existing && (existing.active || existing.waiting || existing.installing)) {
+      return existing;
+    }
+    const readyReg = await Promise.race<ServiceWorkerRegistration | null>([
+      navigator.serviceWorker.ready,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 800)),
+    ]);
+    return readyReg;
+  } catch {
+    return null;
+  }
+};
 
 export const NotificationService = {
   // Check permission status
@@ -26,8 +64,13 @@ export const NotificationService = {
   // Request native phone / web notification permissions
   requestPermission: async (): Promise<boolean> => {
     try {
-      // 1. If running inside native Android / iOS Capacitor app
+      // 1. Native Android / iOS Capacitor app
       if (Capacitor.isNativePlatform()) {
+        const current = await LocalNotifications.checkPermissions();
+        if (current.display === 'granted') {
+          await NotificationService.setupNativeChannel();
+          return true;
+        }
         const res = await LocalNotifications.requestPermissions();
         if (res.display === 'granted') {
           await NotificationService.setupNativeChannel();
@@ -36,7 +79,7 @@ export const NotificationService = {
         return false;
       }
 
-      // 2. If running on Mobile Web / PWA / Browser
+      // 2. Mobile Web / PWA / Desktop Browser
       if (typeof window !== 'undefined' && 'Notification' in window) {
         if (Notification.permission === 'granted') {
           return true;
@@ -60,8 +103,8 @@ export const NotificationService = {
         await LocalNotifications.createChannel({
           id: 'school_reminders',
           name: 'Nhắc nhở học tập & Lịch biểu',
-          description: 'Thông báo nhắc bài tập, lịch thi và học thêm',
-          importance: 5, // High importance (heads-up & notification center)
+          description: 'Thông báo nhắc lịch học thêm, lịch thi, bài tập và thời khóa biểu',
+          importance: 5, // High importance (heads-up popup + notification shade)
           visibility: 1, // Public on lock screen
           vibration: true,
         });
@@ -71,70 +114,99 @@ export const NotificationService = {
     }
   },
 
-  // Show immediate system notification onto phone notification center
+  // Show immediate system notification onto phone/tablet notification center
   sendSystemNotification: async (
     title: string,
     body: string = '',
-    options?: { url?: string; tag?: string; id?: number }
+    options?: SystemNotificationOptions
   ): Promise<boolean> => {
     try {
-      // Always play audio bell chime
-      NotificationService.playBellSound();
+      const shouldPlaySound = options?.playSound !== false;
+      if (shouldPlaySound) {
+        NotificationService.playBellSound();
+      }
+
+      const extraData = {
+        url: options?.url || '/',
+        tab: options?.tab,
+        targetId: options?.targetId,
+        subject: options?.subject,
+      };
 
       // Path A: Native Android / iOS via Capacitor
       if (Capacitor.isNativePlatform()) {
-        const notifId = options?.id || Math.floor(Math.random() * 100000);
+        const perm = await LocalNotifications.checkPermissions();
+        if (perm.display !== 'granted') {
+          return false;
+        }
+        await NotificationService.setupNativeChannel();
+        const notifId =
+          options?.id || Math.floor(10000 + Math.random() * 89000);
         await LocalNotifications.schedule({
           notifications: [
             {
               id: notifId,
               title,
               body,
+              largeBody: body,
               channelId: 'school_reminders',
-              sound: 'beep.wav',
-              extra: {
-                url: options?.url || '/',
-              },
+              foreground: true,
+              autoCancel: true,
+              isExactNotification: false,
+              extra: extraData,
             },
           ],
         });
         return true;
       }
 
-      // Path B: Web / Mobile Browser / PWA (Android Chrome, Mobile Safari, Desktop)
+      // Path B: Web / Mobile Browser / Tablet / PWA
       if (typeof window !== 'undefined' && 'Notification' in window) {
         if (Notification.permission !== 'granted') {
-          const granted = await NotificationService.requestPermission();
-          if (!granted) return false;
+          return false;
         }
 
-        // On mobile browsers (Android Chrome), ServiceWorker is required for notification tray
-        if ('serviceWorker' in navigator) {
+        const notifOptions: NotificationOptions & { vibrate?: number[]; renotify?: boolean } = {
+          body,
+          icon: '/icon-notification.svg',
+          badge: '/icon-notification.svg',
+          tag: options?.tag || 'school-alert',
+          renotify: true,
+          vibrate: shouldPlaySound ? [200, 100, 200] : undefined,
+          data: extraData,
+        };
+
+        // On Android Chrome & mobile browsers, ServiceWorker registration is required for the notification shade
+        const reg = await getActiveServiceWorkerRegistration();
+        if (reg && typeof reg.showNotification === 'function') {
           try {
-            const reg = await navigator.serviceWorker.ready;
-            if (reg && reg.showNotification) {
-              await reg.showNotification(title, {
-                body,
-                icon: '/favicon.ico',
-                badge: '/favicon.ico',
-                tag: options?.tag || 'school-alert',
-                data: { url: options?.url || '/' },
-              });
-              return true;
-            }
+            await reg.showNotification(title, notifOptions);
+            return true;
           } catch {
-            // fallback to standard Notification
+            // Fall through to standard Notification constructor
           }
         }
 
-        // Standard Notification constructor fallback
-        new Notification(title, {
-          body,
-          icon: '/favicon.ico',
-          badge: '/favicon.ico',
-          tag: options?.tag || 'school-alert',
-        });
-        return true;
+        // Standard Notification constructor fallback (Desktop & supported WebViews)
+        try {
+          const notif = new Notification(title, {
+            body,
+            icon: '/icon-notification.svg',
+            badge: '/icon-notification.svg',
+            tag: options?.tag || 'school-alert',
+            data: extraData,
+          });
+          notif.onclick = () => {
+            window.focus();
+            window.dispatchEvent(
+              new CustomEvent('app-notification-click', { detail: extraData })
+            );
+            notif.close();
+          };
+          return true;
+        } catch {
+          return false;
+        }
       }
 
       return false;
@@ -144,14 +216,155 @@ export const NotificationService = {
     }
   },
 
-  // Send test notification to verify phone notification center
+  // Schedule future OS notifications on Native Android / iOS so reminders still pop up when app is closed
+  syncNativeScheduledNotifications: async (
+    items: ScheduledReminderPayload[]
+  ): Promise<void> => {
+    if (!Capacitor.isNativePlatform()) return;
+    try {
+      const perm = await LocalNotifications.checkPermissions();
+      if (perm.display !== 'granted') return;
+
+      await NotificationService.setupNativeChannel();
+
+      // Cancel previously scheduled reminder IDs (>= 100000) without wiping immediate notifications
+      try {
+        const pending = await LocalNotifications.getPending();
+        const toCancel = (pending.notifications || [])
+          .filter((n) => n.id >= 100000)
+          .map((n) => ({ id: n.id }));
+        if (toCancel.length > 0) {
+          await LocalNotifications.cancel({ notifications: toCancel });
+        }
+      } catch (cancelErr) {
+        console.warn('Could not clear previous scheduled notifications:', cancelErr);
+      }
+
+      const now = Date.now();
+      const futureItems = items
+        .filter((item) => item.triggerAt.getTime() > now + 5000)
+        .slice(0, 45);
+
+      if (futureItems.length === 0) return;
+
+      let canUseExact = false;
+      if (Capacitor.getPlatform() === 'android') {
+        try {
+          const exactStatus = await LocalNotifications.checkExactNotificationSetting();
+          canUseExact = exactStatus.exact_alarm === 'granted';
+        } catch {
+          canUseExact = false;
+        }
+      }
+
+      const notifications: LocalNotificationSchema[] = futureItems.map((item) => ({
+        id: item.numericId,
+        title: item.title,
+        body: item.body,
+        largeBody: item.body,
+        channelId: 'school_reminders',
+        foreground: true,
+        autoCancel: true,
+        isExactNotification: canUseExact,
+        schedule: {
+          at: item.triggerAt,
+          allowWhileIdle: true,
+        },
+        extra: {
+          tab: item.tab,
+          targetId: item.targetId,
+          subject: item.subject,
+          url: '/',
+        },
+      }));
+
+      await LocalNotifications.schedule({ notifications });
+    } catch (err) {
+      console.warn('Failed to schedule native OS reminders:', err);
+    }
+  },
+
+  // Listen for notification taps on Mobile/Tablet (both Native Capacitor and Web SW)
+  registerNotificationTapHandler: (
+    onTap: (payload: { tab?: ActiveTab; targetId?: string; subject?: string }) => void
+  ): (() => void) => {
+    let cleanedUp = false;
+    let nativeHandle: { remove: () => void } | null = null;
+
+    if (Capacitor.isNativePlatform()) {
+      LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
+        const extra = event.notification?.extra;
+        if (extra && (extra.tab || extra.targetId || extra.subject)) {
+          onTap({
+            tab: extra.tab,
+            targetId: extra.targetId,
+            subject: extra.subject,
+          });
+        }
+      })
+        .then((handle) => {
+          if (cleanedUp) {
+            handle.remove();
+          } else {
+            nativeHandle = handle;
+          }
+        })
+        .catch(() => {});
+    }
+
+    const swMessageHandler = (event: MessageEvent) => {
+      if (event.data?.type === 'NOTIFICATION_CLICK' && event.data?.data) {
+        const data = event.data.data;
+        if (data.tab || data.targetId || data.subject) {
+          onTap({
+            tab: data.tab,
+            targetId: data.targetId,
+            subject: data.subject,
+          });
+        }
+      }
+    };
+
+    const customClickHandler = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      if (detail && (detail.tab || detail.targetId || detail.subject)) {
+        onTap({
+          tab: detail.tab,
+          targetId: detail.targetId,
+          subject: detail.subject,
+        });
+      }
+    };
+
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', swMessageHandler);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('app-notification-click', customClickHandler);
+    }
+
+    return () => {
+      cleanedUp = true;
+      if (nativeHandle) {
+        nativeHandle.remove();
+      }
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', swMessageHandler);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('app-notification-click', customClickHandler);
+      }
+    };
+  },
+
+  // Send test notification to verify phone/tablet notification center
   testPhoneNotification: async (): Promise<boolean> => {
     const granted = await NotificationService.requestPermission();
     if (!granted) return false;
 
     return await NotificationService.sendSystemNotification(
       '🔔 Quản lý Thời gian biểu',
-      'Thông báo đã được kết nối thành công với trung tâm thông báo của điện thoại!',
+      'Thông báo đã kết nối thành công! Lịch học thêm, Lịch thi và Bài tập sẽ tự động popup lên thanh thông báo khi đến giờ nhắc.',
       { tag: 'test-notification' }
     );
   },
@@ -182,7 +395,6 @@ export const NotificationService = {
       const ctx = new AudioCtx();
       const now = ctx.currentTime;
 
-      // Two harmonic tones for a pleasant chime
       const osc1 = ctx.createOscillator();
       const osc2 = ctx.createOscillator();
       const gain = ctx.createGain();
