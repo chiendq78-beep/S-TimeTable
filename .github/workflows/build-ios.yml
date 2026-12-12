@@ -16,16 +16,18 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install dependencies
         run: |
-          npm install
-          npm install @capacitor/ios@latest
+          npm install --legacy-peer-deps
 
-      - name: Build web app & Sync Capacitor iOS
+      - name: Build Web App
         run: |
           npm run build
+
+      - name: Sync Capacitor iOS
+        run: |
           npx cap sync ios
 
       - name: Build Xcode iOS App
@@ -35,10 +37,13 @@ jobs:
                      -scheme App \
                      -configuration Release \
                      -sdk iphonesimulator \
-                     -derivedDataPath build \
+                     -destination 'generic/platform=iOS Simulator' \
+                     CODE_SIGNING_ALLOWED=NO \
+                     CODE_SIGNING_REQUIRED=NO \
+                     CODE_SIGN_IDENTITY="" \
                      clean build
 
-      - name: Zip iOS App Bundle
+      - name: Zip iOS App
         run: |
           cd ios/App/build/Build/Products/Release-iphonesimulator
           zip -r ../../../../../App-iOS-Simulator.app.zip App.app
