@@ -26,9 +26,8 @@ jobs:
         run: |
           npm run build
 
-      - name: Add & Sync Capacitor iOS
+      - name: Sync Capacitor iOS
         run: |
-          npx --yes @capacitor/cli add ios || true
           npx --yes @capacitor/cli sync ios
 
       - name: Build Xcode iOS App
