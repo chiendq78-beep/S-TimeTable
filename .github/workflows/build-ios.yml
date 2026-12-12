@@ -26,8 +26,9 @@ jobs:
         run: |
           npm run build
 
-      - name: Sync Capacitor iOS
+      - name: Add & Sync Capacitor iOS
         run: |
+          npx --yes @capacitor/cli add ios || true
           npx --yes @capacitor/cli sync ios
 
       - name: Build Xcode iOS App
@@ -45,8 +46,10 @@ jobs:
 
       - name: Zip iOS App
         run: |
-          cd ios/App/build/Build/Products/Release-iphonesimulator
-          zip -r ../../../../../App-iOS-Simulator.app.zip App.app
+          cd ios/App
+          APP_PATH=$(find build -name "App.app" -type d | head -n 1)
+          echo "Found App at $APP_PATH"
+          zip -r ../../App-iOS-Simulator.app.zip "$APP_PATH"
 
       - name: Upload iOS App Artifact
         uses: actions/upload-artifact@v4
